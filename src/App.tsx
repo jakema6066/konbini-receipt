@@ -15,7 +15,7 @@ export function App() {
 
   const [snapshot, setSnapshot] = useState<WalletSnapshot>(initialSnapshot);
   const [addressInput, setAddressInput] = useState<string>(initialSnapshot.address);
-  const [currency, setCurrency] = useState<CurrencyCode>('JPY');
+  const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [loading, setLoading] = useState<boolean>(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [phantomNotice, setPhantomNotice] = useState<string | null>(null);
