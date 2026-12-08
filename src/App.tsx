@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AskReceiptBox } from './components/AskReceiptBox';
 import { ControlPanel } from './components/ControlPanel';
 import { ReceiptPaper } from './components/ReceiptPaper';
@@ -22,6 +22,13 @@ export function App() {
   const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   const receipt = useMemo(() => computeReceipt(snapshot), [snapshot]);
+  const autoLoaded = useRef(false);
+  useEffect(() => {
+    if (autoLoaded.current) return;
+    autoLoaded.current = true;
+    void loadAddress(initialSnapshot.address);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function loadAddress(rawAddress: string) {
     const trimmed = rawAddress.trim();

@@ -63,8 +63,8 @@ export function ControlPanel({
       {/* Demo Wallets */}
       <div className="control-block">
         <div className="control-label-row">
-          <span className="control-label">Sample Wallets (1-click demo)</span>
-          <span className="control-hint">No API key needed</span>
+          <span className="control-label">Live Example Wallets</span>
+          <span className="control-hint">Real CoinGecko data</span>
         </div>
         <div className="demo-grid" role="group" aria-label="Sample Solana wallets">
           {DEMO_WALLETS.map((wallet) => {

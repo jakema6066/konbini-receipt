@@ -44,6 +44,7 @@ export function generateRiskFootnotes(
   const footnotes: RiskFootnote[] = [];
 
   for (const token of holdings) {
+    if (token.isAggregate) continue;
     if (token.mintAuthority) {
       footnotes.push({
         id: `mint-${token.mint}`,
@@ -91,11 +92,12 @@ export function generateRiskFootnotes(
   }
 
   if (excludedSpam.length > 0) {
-    const names = excludedSpam.map((s) => `${s.symbol} (${s.reason})`).join('; ');
+    const shown = excludedSpam.slice(0, 3).map((s) => `${s.symbol} (${s.reason})`).join('; ');
+    const rest = excludedSpam.length - 3;
     footnotes.push({
       id: 'spam-excluded',
       severity: 'info',
-      message: `${excludedSpam.length} suspected spam/dust token${excludedSpam.length > 1 ? 's' : ''} excluded from totals: ${names}.`,
+      message: `${excludedSpam.length} spam/dust/impostor token${excludedSpam.length > 1 ? 's' : ''} excluded from totals: ${shown}${rest > 0 ? `; +${rest} more` : ''}.`,
     });
   }
 
@@ -248,4 +250,9 @@ export function formatAmount(amount: number): string {
 export function formatSignedPct(pct: number): string {
   const sign = pct > 0 ? '+' : '';
   return `${sign}${pct.toFixed(1)}%`;
+}
+
+export function formatPriceUsd(price: number): string {
+  if (price > 0 && price < 0.01) return `$${price.toPrecision(3)}`;
+  return formatUsd(price);
 }

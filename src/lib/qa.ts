@@ -124,6 +124,9 @@ export function askReceipt(
   // 4. PnL / profit / loss / win rate
   if (/(pnl|p&l|profit|loss|win\s*rate|realized|unrealized|gain|return)/.test(q)) {
     const { realizedUsd, unrealizedUsd, totalUsd, winRatePct } = receipt.snapshot.pnl;
+    if (receipt.snapshot.pnl.available === false) {
+      return { matched: true, topic: 'pnl', answer: 'CoinGecko has no tracked trades for this wallet yet, so PnL and win rate are not available.' };
+    }
     const status = totalUsd >= 0 ? 'net profit' : 'net loss';
     return {
       matched: true,

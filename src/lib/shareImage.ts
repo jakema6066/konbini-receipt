@@ -289,7 +289,7 @@ export function downloadReceiptPng(
   ctx.fillStyle = stampColor;
   ctx.textAlign = 'center';
   ctx.font = '700 13px "IBM Plex Mono", monospace';
-  ctx.fillText(isProfit ? 'PROFIT STAMP' : 'LOSS STAMP', 0, -6);
+  ctx.fillText(receipt.snapshot.pnl.available === false ? 'NO PNL DATA' : isProfit ? 'PROFIT STAMP' : 'LOSS STAMP', 0, -6);
   ctx.font = '700 14px "IBM Plex Mono", monospace';
   const pnlSign = isProfit ? '+' : '';
   ctx.fillText(
@@ -298,7 +298,7 @@ export function downloadReceiptPng(
     12,
   );
   ctx.font = '500 9px "IBM Plex Mono", monospace';
-  ctx.fillText(`WIN RATE ${receipt.snapshot.pnl.winRatePct.toFixed(1)}%`, 0, 23);
+  ctx.fillText(receipt.snapshot.pnl.available === false ? 'NO TRADES TRACKED' : `WIN RATE ${receipt.snapshot.pnl.winRatePct.toFixed(1)}%`, 0, 23);
   ctx.restore();
 
   // Left-side PnL breakdown beside stamp
@@ -317,7 +317,7 @@ export function downloadReceiptPng(
     y + 36,
   );
   ctx.fillText(
-    `WIN RATE:   ${receipt.snapshot.pnl.winRatePct.toFixed(1)}%`,
+    receipt.snapshot.pnl.available === false ? 'WIN RATE:   n/a' : `WIN RATE:   ${receipt.snapshot.pnl.winRatePct.toFixed(1)}%`,
     padX,
     y + 54,
   );

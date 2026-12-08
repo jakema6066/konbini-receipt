@@ -10,7 +10,7 @@ import { truncateAddress } from './validation';
 const DEMO_BASE_URL = 'https://api.coingecko.com/api/v3';
 const PRO_BASE_URL = 'https://pro-api.coingecko.com/api/v3';
 const REQUEST_TIMEOUT_MS = 10_000;
-const MAX_ENRICHED_TOKENS = 10;
+const MAX_ENRICHED_TOKENS = 8;
 
 interface CoinGeckoConfig {
   baseUrl: string;
@@ -96,12 +96,13 @@ interface RawBalanceItem {
   valueUsd: number;
   change24hPct: number;
   reserveUsd: number;
+  coinId: string | null;
 }
 
 /**
  * Defensively parses CoinGecko /onchain/wallets/{address}/balances?networks=solana responses.
  */
-function parseBalancesResponse(payload: unknown): RawBalanceItem[] {
+export function parseBalancesResponse(payload: unknown): RawBalanceItem[] {
   const root = asRecord(payload);
   if (!root) return [];
 
@@ -153,6 +154,7 @@ function parseBalancesResponse(payload: unknown): RawBalanceItem[] {
       valueUsd,
       change24hPct,
       reserveUsd: toNumber(attrs.total_reserve_in_usd, 0),
+      coinId: typeof attrs.coingecko_coin_id === 'string' ? attrs.coingecko_coin_id : null,
     });
   }
 
@@ -162,25 +164,32 @@ function parseBalancesResponse(payload: unknown): RawBalanceItem[] {
 /**
  * Defensively parses CoinGecko /onchain/wallets/{address}/pnl?networks=solana responses.
  */
-function parsePnlResponse(payload: unknown): WalletPnl {
+export function parsePnlResponse(payload: unknown): WalletPnl {
   const root = asRecord(payload);
   const dataObj = asRecord(root?.data);
   const attrs = asRecord(dataObj?.attributes) ?? dataObj ?? root ?? {};
-
   const realizedUsd = toNumber(attrs.total_realized_pnl_usd ?? attrs.realized_pnl_usd ?? attrs.realized_pnl, 0);
   const unrealizedUsd = toNumber(attrs.total_unrealized_pnl_usd ?? attrs.unrealized_pnl_usd ?? attrs.unrealized_pnl, 0);
-  const totalUsd = toNumber(
-    attrs.total_pnl_usd ?? attrs.total_pnl,
-    realizedUsd + unrealizedUsd,
-  );
+  const stats = Array.isArray(attrs.token_stats) ? attrs.token_stats : [];
+  const tokensTracked = toNumber(attrs.total_tokens, stats.length);
+  let winRatePct = 0;
   const rawWinRate = toNumber(attrs.win_rate ?? attrs.win_rate_percentage, 0);
-  const winRatePct = rawWinRate > 0 && rawWinRate <= 1 ? rawWinRate * 100 : rawWinRate;
-
+  if (rawWinRate > 0) {
+    winRatePct = rawWinRate <= 1 ? rawWinRate * 100 : rawWinRate;
+  } else if (stats.length > 0) {
+    const wins = stats.filter((s) => {
+      const r = asRecord(s) ?? {};
+      return toNumber(r.realized_pnl_usd, 0) + toNumber(r.unrealized_pnl_usd, 0) > 0;
+    }).length;
+    winRatePct = (wins / stats.length) * 100;
+  }
   return {
     realizedUsd,
     unrealizedUsd,
-    totalUsd,
+    totalUsd: realizedUsd + unrealizedUsd,
     winRatePct,
+    available: tokensTracked > 0 || stats.length > 0,
+    tokensTracked,
   };
 }
 
@@ -303,7 +312,21 @@ freezeAuthority = attrs.freeze_authority === 'yes' || attrs.freeze_authority ===
   };
 }
 
-function isLikelySpam(item: RawBalanceItem): string | null {
+export const CANONICAL_MINTS: Record<string, string[]> = {
+  SOL: ['11111111111111111111111111111111', 'So11111111111111111111111111111111111111112'],
+  USDC: ['EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'],
+  USDT: ['Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'],
+  ETH: ['7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs'],
+  WETH: ['7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs'],
+  WBTC: ['3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh'],
+  BTC: ['3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh'],
+};
+
+export function isLikelySpam(item: RawBalanceItem): string | null {
+  const canonical = CANONICAL_MINTS[item.symbol];
+  if (canonical && !canonical.includes(item.mint)) {
+    return `Impostor ${item.symbol} mint (not the canonical wrapped mint)`;
+  }
   if (/https?:\/\/|\.xyz|\.com|claim|voucher|airdrop/i.test(`${item.name} ${item.symbol}`)) {
     return 'Suspicious URL/airdrop label';
   }
@@ -381,7 +404,11 @@ export async function fetchWalletSnapshot(address: string): Promise<WalletSnapsh
         symbol: item.symbol,
         name: item.name,
         amount: item.amount,
-        priceUsd: extra.priceUsd ?? item.priceUsd,
+        // Balances price is authoritative; enrichment price only if it agrees within 25%
+        priceUsd:
+          extra.priceUsd && item.priceUsd > 0 && Math.abs(extra.priceUsd / item.priceUsd - 1) <= 0.25
+            ? extra.priceUsd
+            : item.priceUsd,
         change24hPct: extra.change24hPct ?? item.change24hPct,
         volume24hUsd: extra.volume24hUsd,
         liquidityUsd: extra.liquidityUsd || item.reserveUsd,
@@ -392,9 +419,29 @@ export async function fetchWalletSnapshot(address: string): Promise<WalletSnapsh
       };
     });
 
+    const tail = validRaw.slice(MAX_ENRICHED_TOKENS);
+    const tailValue = tail.reduce((s, i) => s + i.valueUsd, 0);
+    if (tail.length > 0 && tailValue >= 0.01) {
+      holdings.push({
+        mint: 'aggregate-tail',
+        symbol: `+${tail.length} MORE`,
+        name: `${tail.length} smaller tokens combined`,
+        amount: tailValue,
+        priceUsd: 1,
+        change24hPct: 0,
+        volume24hUsd: 0,
+        liquidityUsd: Math.max(tailValue * 20, 50_000),
+        mintAuthority: false,
+        freezeAuthority: false,
+        top10HolderPct: 0,
+        gtScore: null,
+        isAggregate: true,
+        aggregateCount: tail.length,
+      });
+    }
     const pnl = pnlPayload
       ? parsePnlResponse(pnlPayload)
-      : { realizedUsd: 0, unrealizedUsd: 0, totalUsd: 0, winRatePct: 0 };
+      : { realizedUsd: 0, unrealizedUsd: 0, totalUsd: 0, winRatePct: 0, available: false, tokensTracked: 0 };
 
     return {
       address: cleanAddress,
@@ -405,6 +452,7 @@ export async function fetchWalletSnapshot(address: string): Promise<WalletSnapsh
       holdings,
       excludedSpam,
       pnl,
+      totalHoldings: rawBalances.length + excludedSpam.length,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'CoinGecko request failed';

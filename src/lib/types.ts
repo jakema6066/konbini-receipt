@@ -15,6 +15,8 @@ export interface TokenHolding {
   freezeAuthority: boolean;
   top10HolderPct: number;
   gtScore: number | null;
+  isAggregate?: boolean;
+  aggregateCount?: number;
 }
 
 export interface ExcludedSpamToken {
@@ -29,6 +31,8 @@ export interface WalletPnl {
   unrealizedUsd: number;
   totalUsd: number;
   winRatePct: number;
+  available?: boolean;
+  tokensTracked?: number;
 }
 
 export interface WalletSnapshot {
@@ -42,6 +46,7 @@ export interface WalletSnapshot {
   holdings: TokenHolding[];
   excludedSpam: ExcludedSpamToken[];
   pnl: WalletPnl;
+  totalHoldings?: number;
 }
 
 export interface CashoutItemEstimate {

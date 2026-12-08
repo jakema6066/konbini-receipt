@@ -127,10 +127,10 @@ export const DEMO_WALLETS: DemoWalletProfile[] = [
   },
   {
     id: 'gambler',
-    shortName: 'Memecoin Degen',
-    tagline: 'High-beta memes & thin pools',
+    shortName: 'Small Trader',
+    tagline: 'Real PnL history, tiny balance',
     snapshot: {
-      address: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
+      address: 'HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH',
       label: 'Sample: Memecoin Gambler',
       profileDescription: 'Active degen trader holding volatile memes and microcap launches.',
       source: 'sample',
@@ -261,10 +261,10 @@ export const DEMO_WALLETS: DemoWalletProfile[] = [
   },
   {
     id: 'defi',
-    shortName: 'Stable + DeFi',
-    tagline: 'Yield stables & Solana DeFi',
+    shortName: 'Tiny Wallet',
+    tagline: 'Near-empty wallet edge case',
     snapshot: {
-      address: 'HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH',
+      address: '8szGkuLTAux9XMgZ2vtY39jVSowEcpBfFfD8hXSEqdGC',
       label: 'Sample: Stablecoin + DeFi Farmer',
       profileDescription: 'Conservative DeFi operator balancing stables with Solana ecosystem governance tokens.',
       source: 'sample',

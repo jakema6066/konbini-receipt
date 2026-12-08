@@ -5,6 +5,7 @@ import {
   formatAmount,
   formatCurrency,
   formatJpy,
+  formatPriceUsd,
   formatSignedPct,
   formatUsd,
 } from '../lib/receipt';
@@ -27,6 +28,7 @@ function formatReceiptDate(iso: string): string {
 export function ReceiptPaper({ receipt, currency, loading }: ReceiptPaperProps) {
   const { snapshot, items, cashout, everydayUnits, riskFootnotes } = receipt;
   const rate = snapshot.jpyPerUsd;
+  const pnlAvailable = snapshot.pnl.available !== false;
   const isProfit = snapshot.pnl.totalUsd >= 0;
   const barcode = generateBarcode(snapshot.address);
 
@@ -141,7 +143,9 @@ export function ReceiptPaper({ receipt, currency, loading }: ReceiptPaperProps) 
                   </div>
                   <div className="line-item-sub">
                     <span>
-                      {formatAmount(holding.amount)} @ {formatUsd(holding.priceUsd)}
+                      {holding.isAggregate
+                        ? `${holding.aggregateCount} smaller tokens combined`
+                        : `${formatAmount(holding.amount)} @ ${formatPriceUsd(holding.priceUsd)}`}
                     </span>
                     <span className="line-item-sub-right">
                       <span className="token-secondary">{secondaryVal}</span>
@@ -161,7 +165,7 @@ export function ReceiptPaper({ receipt, currency, loading }: ReceiptPaperProps) 
         {/* Totals */}
         <section className="totals-section" aria-label="Portfolio totals">
           <div className="total-row subtotal-row">
-            <span>SUBTOTAL ({items.length} TOKENS)</span>
+            <span>SUBTOTAL ({items.length} LINES)</span>
             <span>{primaryTotal}</span>
           </div>
           <div className="total-row subtotal-row">
@@ -254,8 +258,11 @@ export function ReceiptPaper({ receipt, currency, loading }: ReceiptPaperProps) 
             </div>
             <div className="pnl-line">
               <span>WIN RATE</span>
-              <span>{snapshot.pnl.winRatePct.toFixed(1)}%</span>
+              <span>{pnlAvailable ? `${snapshot.pnl.winRatePct.toFixed(1)}%` : 'n/a'}</span>
             </div>
+            {!pnlAvailable && (
+              <p className="cashout-footnote">CoinGecko has no tracked trades for this wallet yet.</p>
+            )}
           </div>
 
           <div
@@ -266,12 +273,12 @@ export function ReceiptPaper({ receipt, currency, loading }: ReceiptPaperProps) 
               currency,
             )}`}
           >
-            <span className="stamp-title">{isProfit ? 'PROFIT' : 'LOSS'}</span>
+            <span className="stamp-title">{!pnlAvailable ? 'NO PNL' : isProfit ? 'PROFIT' : 'LOSS'}</span>
             <span className="stamp-value">
               {isProfit ? '+' : ''}
               {formatCurrency(snapshot.pnl.totalUsd, rate, currency)}
             </span>
-            <span className="stamp-sub">WIN {snapshot.pnl.winRatePct.toFixed(0)}%</span>
+            <span className="stamp-sub">{pnlAvailable ? `WIN ${snapshot.pnl.winRatePct.toFixed(0)}%` : 'NO TRADES TRACKED'}</span>
           </div>
         </section>
 
